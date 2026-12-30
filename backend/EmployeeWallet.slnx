@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Wallet.Api/Wallet.Api.csproj" />
+  <Project Path="Wallet.LoadTest/Wallet.LoadTest.csproj" />
+  <Project Path="Wallet.Tests/Wallet.Tests.csproj" />
+</Solution>
