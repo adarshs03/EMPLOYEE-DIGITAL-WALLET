@@ -7,9 +7,9 @@
 - PostgreSQL 17.12
 - Angular CLI 21.2.34, Angular 21.2.28
 - Node.js 25.6.1, npm 11.9.0
-- xUnit
+- xUnit 2.9.3
 
-Angular's current build reports that Node 25 is unsupported; Node 24 LTS is recommended for a fresh machine.
+Node.js 24 LTS is recommended.
 
 ## Local database
 Create and start PostgreSQL. The local setup used in this workspace is:
@@ -33,16 +33,14 @@ $env:PGPASSWORD="postgres"
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -h localhost -U postgres -d postgres -c "CREATE DATABASE employee_wallet;"
 ```
 
-Apply migrations exactly in order:
+Apply the included migrations:
 
 ```powershell
 cd backend\Wallet.Api
-dotnet ef migrations add InitialCreate
-dotnet ef migrations add AddWalletStatus
 dotnet ef database update
 ```
 
-Both migration files are already included. `AddWalletStatus` adds a NOT NULL `Status` column with database default `Active`.
+The migration history contains the initial tables, the wallet status column, and the daily transaction summary table.
 
 ## Run the API
 
@@ -85,6 +83,8 @@ Open `http://localhost:4200`.
 dotnet test backend\EmployeeWallet.slnx
 ```
 
+The daily-summary test verifies counts and amounts grouped by transaction type.
+
 ## Concurrency/load test
 
 With two API instances running, execute:
@@ -94,7 +94,7 @@ cd backend\Wallet.LoadTest
 dotnet run -- http://localhost:5001 http://localhost:5002
 ```
 
-The console app creates fresh employees and runs all four required scenarios. It prints PASS/FAIL and exits non-zero on failure.
+The console app creates fresh employees and runs all four required scenarios. Set `WALLET_DB` to use a different PostgreSQL connection string.
 
 ## Safety and design decisions
 - PostgreSQL `SELECT ... FOR UPDATE` locks both wallet rows in ascending wallet ID order.
@@ -108,16 +108,8 @@ The console app creates fresh employees and runs all four required scenarios. It
 - Seed data is idempotent.
 - Admin users do not have wallets.
 - Amounts use `decimal`, PostgreSQL `numeric(18,2)`, and reject more than two decimal places.
-
-## Implemented
-- JWT login and role authorization
-- Admin top-up and freeze/unfreeze
-- Employee transfer, idempotency and daily limit
-- Paginated, date-filtered transaction history
-- Angular login, wallet, transfer, history and admin screens
-- Reversal endpoint
-- Unit tests for amount validation
-- Four PostgreSQL concurrency scenarios
+- The hosted daily summary service backfills completed India/IST calendar days and runs again at midnight.
+- Daily summaries store transaction counts and amount totals by type; each IST date has a unique summary row.
 
 ## Incomplete / not implemented
-- The optional daily transaction summary background service and third migration were not added.
+No incomplete items.

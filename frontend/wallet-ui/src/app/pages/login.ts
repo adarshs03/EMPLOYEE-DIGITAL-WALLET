@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../services/auth';
+import { errorMessage } from '../services/error-message';
 
 @Component({
   standalone: true,
@@ -28,7 +29,7 @@ export class LoginPage {
     const v = this.form.getRawValue();
     this.auth.login(v.username, v.password).subscribe({
       next: r => this.router.navigate([r.role === 'Admin' ? '/admin' : '/wallet']),
-      error: e => { this.error = e.error?.code || 'Login failed'; this.sending = false; }
+      error: e => { this.error = errorMessage(e); this.sending = false; }
     });
   }
 }

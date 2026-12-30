@@ -14,11 +14,13 @@ public class MoneyService(WalletDbContext db, ILogger<MoneyService> logger)
     {
         if (requestId == Guid.Empty) throw new AppException("INVALID_REQUEST", "RequestId is required.", 422);
         if (!MoneyRules.IsValidAmount(amount)) throw new AppException("INVALID_AMOUNT", "Amount must be positive and have at most 2 decimal places.", 422);
+        if (note?.Length > 500) throw new AppException("INVALID_NOTE", "Note cannot exceed 500 characters.", 422);
         var senderId = await db.Wallets.Where(x => x.UserId == userId).Select(x => x.Id).SingleOrDefaultAsync();
         var receiverId = await db.Wallets.Where(x => x.UserId == toUserId).Select(x => x.Id).SingleOrDefaultAsync();
         if (senderId == 0) throw new AppException("NOT_FOUND", "Sender wallet not found.", 404);
         if (receiverId == 0) throw new AppException("NOT_FOUND", "Receiver wallet not found.", 404);
-        if (senderId == receiverId) throw new AppException("SELF_TRANSFER", "You cannot transfer money to yourself.", 400);
+        if (MoneyRules.IsSelfTransfer(senderId, receiverId))
+            throw new AppException("SELF_TRANSFER", "You cannot transfer money to yourself.", 400);
 
         var strategy = db.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
@@ -45,15 +47,15 @@ public class MoneyService(WalletDbContext db, ILogger<MoneyService> logger)
                     logger.LogInformation("Transfer request {RequestId} replayed by user {UserId}: idem", requestId, userId);
                     return new OperationResult(existing.Id, lockedSender.Balance, lockedReceiver.Balance);
                 }
-                if (lockedSender.Status != "Active" || lockedReceiver.Status != "Active")
+                if (!MoneyRules.AreWalletsActive(lockedSender.Status, lockedReceiver.Status))
                     throw new AppException("WALLET_FROZEN", "The sender or receiver wallet is frozen.", 422);
-                if (lockedSender.Balance < amount)
+                if (!MoneyRules.HasSufficientBalance(lockedSender.Balance, amount))
                     throw new AppException("INSUFFICIENT_BALANCE", "Insufficient wallet balance.", 422);
                 var (startUtc, endUtc) = IstTime.TodayUtc();
                 var usedToday = await db.WalletTransactions
                     .Where(x => x.FromWalletId == lockedSender.Id && x.Type == "Transfer" && x.CreatedAt >= startUtc && x.CreatedAt < endUtc)
                     .SumAsync(x => (decimal?)x.Amount) ?? 0m;
-                if (usedToday + amount > 10000m)
+                if (!MoneyRules.IsWithinDailyLimit(usedToday, amount))
                     throw new AppException("DAILY_LIMIT_EXCEEDED", "Daily transfer limit of 10000 exceeded.", 422);
 
                 lockedSender.Balance -= amount;
@@ -75,7 +77,7 @@ public class MoneyService(WalletDbContext db, ILogger<MoneyService> logger)
                 logger.LogInformation("Transfer completed. UserId={UserId} RequestId={RequestId} Amount={Amount}", userId, requestId, amount);
                 return new OperationResult(created.Id, lockedSender.Balance, lockedReceiver.Balance);
             }
-            catch (PostgresException ex) when (ex.SqlState == "23505")
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
             {
                 await tx.RollbackAsync();
                 db.ChangeTracker.Clear();
@@ -101,7 +103,9 @@ public class MoneyService(WalletDbContext db, ILogger<MoneyService> logger)
 
     public async Task<OperationResult> TopUpAsync(int adminUserId, int toUserId, Guid requestId, decimal amount, string? note)
     {
+        if (requestId == Guid.Empty) throw new AppException("INVALID_REQUEST", "RequestId is required.", 422);
         if (!MoneyRules.IsValidAmount(amount)) throw new AppException("INVALID_AMOUNT", "Amount must be positive and have at most 2 decimal places.", 422);
+        if (note?.Length > 500) throw new AppException("INVALID_NOTE", "Note cannot exceed 500 characters.", 422);
         var walletId = await db.Wallets.Where(x => x.UserId == toUserId).Select(x => x.Id).SingleOrDefaultAsync();
         if (walletId == 0) throw new AppException("NOT_FOUND", "Wallet not found.", 404);
         var strategy = db.Database.CreateExecutionStrategy();
@@ -141,7 +145,7 @@ public class MoneyService(WalletDbContext db, ILogger<MoneyService> logger)
                 logger.LogInformation("Top-up completed. Admin={UserId} RequestId={RequestId} Amount={Amount}", adminUserId, requestId, amount);
                 return new OperationResult(created.Id, 0, locked.Balance);
             }
-            catch (PostgresException ex) when (ex.SqlState == "23505")
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
             {
                 await tx.RollbackAsync();
                 db.ChangeTracker.Clear();

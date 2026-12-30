@@ -13,6 +13,7 @@ builder.Services.AddDbContext<WalletDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("WalletDb"),
         npgsql => npgsql.EnableRetryOnFailure()));
 builder.Services.AddScoped<MoneyService>();
+builder.Services.AddHostedService<DailySummaryService>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>

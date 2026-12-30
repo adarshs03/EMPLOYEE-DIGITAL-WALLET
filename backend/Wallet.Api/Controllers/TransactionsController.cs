@@ -21,10 +21,14 @@ public class TransactionsController(WalletDbContext db) : ControllerBase
         var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var role = User.FindFirstValue(ClaimTypes.Role);
         var (start, end) = IstTime.DateRangeUtc(from, to);
-        var query = db.WalletTransactions.AsNoTracking().Where(x => x.CreatedAt >= start && x.CreatedAt < end);
+        var query = db.WalletTransactions.AsNoTracking();
+        int? employeeWalletId = null;
+        if (start.HasValue) query = query.Where(x => x.CreatedAt >= start.Value);
+        if (end.HasValue) query = query.Where(x => x.CreatedAt < end.Value);
         if (role == "Employee")
         {
-            var walletId = await db.Wallets.Where(x => x.UserId == userId).Select(x => x.Id).SingleAsync();
+            employeeWalletId = await db.Wallets.Where(x => x.UserId == userId).Select(x => x.Id).SingleAsync();
+            var walletId = employeeWalletId.Value;
             query = query.Where(x => x.FromWalletId == walletId || x.ToWalletId == walletId);
         }
         var total = await query.CountAsync();
@@ -33,7 +37,10 @@ public class TransactionsController(WalletDbContext db) : ControllerBase
             .Select(x => new
             {
                 x.Id, x.Type, x.Amount, x.FromWalletId, x.ToWalletId, x.RequestId,
-                x.ReversalOfTransactionId, x.Note, x.CreatedAt
+                x.ReversalOfTransactionId, x.Note, x.CreatedAt,
+                Direction = employeeWalletId == null ? null :
+                    x.ToWalletId == employeeWalletId ? "Credit" :
+                    x.FromWalletId == employeeWalletId ? "Debit" : null
             }).ToListAsync();
         return Ok(new { items, page, pageSize, totalCount = total });
     }

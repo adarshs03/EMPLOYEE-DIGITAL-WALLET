@@ -9,6 +9,7 @@ public class WalletDbContext(DbContextOptions<WalletDbContext> options) : DbCont
     public DbSet<WalletAccount> Wallets => Set<WalletAccount>();
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+    public DbSet<DailyTransactionSummary> DailyTransactionSummaries => Set<DailyTransactionSummary>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -54,6 +55,13 @@ public class WalletDbContext(DbContextOptions<WalletDbContext> options) : DbCont
             e.ToTable(t => t.HasCheckConstraint("CK_Ledger_Amount_Positive", "\"Amount\" > 0"));
             e.HasOne(x => x.Transaction).WithMany(x => x.LedgerEntries).HasForeignKey(x => x.TransactionId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Wallet).WithMany().HasForeignKey(x => x.WalletId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<DailyTransactionSummary>(e =>
+        {
+            e.HasIndex(x => x.SummaryDate).IsUnique();
+            e.Property(x => x.TransferAmount).HasPrecision(18, 2);
+            e.Property(x => x.TopUpAmount).HasPrecision(18, 2);
+            e.Property(x => x.ReversalAmount).HasPrecision(18, 2);
         });
     }
 }

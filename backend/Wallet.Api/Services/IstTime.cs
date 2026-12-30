@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Wallet.Api.Services;
 
 public static class IstTime
@@ -16,15 +14,14 @@ public static class IstTime
             TimeZoneInfo.ConvertTimeToUtc(endIst, Zone));
     }
 
-    public static (DateTime StartUtc, DateTime EndUtc) DateRangeUtc(DateTime? from, DateTime? to)
+    public static (DateTime? StartUtc, DateTime? EndUtc) DateRangeUtc(DateTime? from, DateTime? to)
     {
-        var start = from?.Date;
-        var endDate = to?.Date;
-        if (start == null)
-            start = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zone).Date;
-        var end = (endDate ?? start.Value).AddDays(1);
-        var startUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(start.Value, DateTimeKind.Unspecified), Zone);
-        var endUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(end, DateTimeKind.Unspecified), Zone);
+        var startUtc = from.HasValue
+            ? TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(from.Value.Date, DateTimeKind.Unspecified), Zone)
+            : (DateTime?)null;
+        var endUtc = to.HasValue
+            ? TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(to.Value.Date.AddDays(1), DateTimeKind.Unspecified), Zone)
+            : (DateTime?)null;
         return (startUtc, endUtc);
     }
 }
