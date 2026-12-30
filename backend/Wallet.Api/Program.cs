@@ -43,7 +43,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 builder.Services.AddCors(options =>
-    options.AddPolicy("Angular", policy => policy.WithOrigins("http://localhost:4200")
+    options.AddPolicy("Angular", policy => policy.WithOrigins("http://localhost:4200", "http://127.0.0.1:4200")
         .AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();

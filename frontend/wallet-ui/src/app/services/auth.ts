@@ -7,7 +7,7 @@ import { tap } from 'rxjs';
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
-  baseUrl = 'http://localhost:5275';
+  baseUrl = 'http://localhost:5001';
 
   login(username: string, password: string) {
     return this.http.post<any>(`${this.baseUrl}/api/auth/login`, { username, password }).pipe(

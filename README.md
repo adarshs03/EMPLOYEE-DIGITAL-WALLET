@@ -2,8 +2,8 @@
 
 ## Stack used
 - .NET SDK 10.0.405
-- ASP.NET Core / EF Core 10.0.1
-- Npgsql EF provider 10.0.0
+- ASP.NET Core / EF Core 10.0.4
+- Npgsql EF provider 10.0.1
 - PostgreSQL 17.12
 - Angular CLI 21.2.34, Angular 21.2.28
 - Node.js 25.6.1, npm 11.9.0

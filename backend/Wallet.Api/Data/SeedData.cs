@@ -8,12 +8,20 @@ public static class SeedData
 {
     public static async Task InitializeAsync(WalletDbContext db)
     {
-        var hasher = new PasswordHasher<User>();
-        await SeedUserAsync(db, hasher, "admin", "Admin@123", "Administrator", "Admin", null);
-        await SeedUserAsync(db, hasher, "rahul", "Emp@123", "Rahul Sharma", "Employee", 15000m);
-        await SeedUserAsync(db, hasher, "priya", "Emp@123", "Priya Patel", "Employee", 10000m);
-        await SeedUserAsync(db, hasher, "amit", "Emp@123", "Amit Kumar", "Employee", 5000m);
-        await db.SaveChangesAsync();
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(610424724)");
+            var hasher = new PasswordHasher<User>();
+            await SeedUserAsync(db, hasher, "admin", "Admin@123", "Administrator", "Admin", null);
+            await SeedUserAsync(db, hasher, "rahul", "Emp@123", "Rahul Sharma", "Employee", 15000m);
+            await SeedUserAsync(db, hasher, "priya", "Emp@123", "Priya Patel", "Employee", 10000m);
+            await SeedUserAsync(db, hasher, "amit", "Emp@123", "Amit Kumar", "Employee", 5000m);
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+        });
     }
 
     private static async Task SeedUserAsync(WalletDbContext db, PasswordHasher<User> hasher,
